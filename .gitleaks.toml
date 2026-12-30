@@ -1,0 +1,115 @@
+# keyorix-sdks gitleaks configuration.
+#
+# The default rules are extended, and the shared credential rules at the end of
+# this file add what the defaults miss: passwords inside connection strings,
+# PGPASSWORD-style variables, SQL role passwords, and files that must never be
+# committed (.scratch/, .claude/, *.pw, .pgpass, private keys, .env).
+title = "keyorix-sdks gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# --- Shared credential rules (keep identical across keyorixhq repos) -----------------
+# The default gitleaks rules know no password inside a connection string or in a
+# PGPASSWORD-style variable, and they never look at paths. These rules add both, and
+# they apply everywhere, test files included: the path allowlists of this file are
+# limited to the default rules (targetRules), so no path hides a password.
+# Not a finding: variables and placeholders ($X, ${X}, $(...), %s, {{...}}, <...>, ***),
+# the dummy words below, values carrying a fixture marker (fixture, dummy, fake,
+# example, placeholder, changeme, ...; name test passwords that way), and hosts under
+# example / invalid / test. A loopback host is NOT an excuse: the same password may be
+# live elsewhere, so the value decides.
+# Samples: scripts/ci/testdata/gitleaks-samples.txt, checked by scripts/ci/gitleaks-samples.py.
+
+[[allowlists]]
+description = "Shared rules: placeholders, documented dummy values, fixture markers"
+targetRules = ["url-embedded-password", "env-password-assignment", "dsn-keyword-password", "sql-role-password"]
+regexTarget = "secret"
+regexes = [
+  # variables, command substitution, templates, printf verbs, shell ${X:?message}
+  '''^\$|\$\{|\$\(|\{\{|\}\}|^%[a-z]|%\([a-z_]+\)[a-z]|^\?''',
+  # masks and ALL_CAPS placeholders (USER:PASSWORD@HOST)
+  '''^\*+$|^x+$|^X+$|^\.\.\.$|^[A-Z_]+$''',
+  # documented dummy words (exact)
+  '''(?i)^(?:password|passwd|pass|pw|pwd|secret|example|sample|test|testing|none|null|foo|bar|baz|foobar|hunter2|s3cr3t|mypassword|mysecret|yourpassword|db[-_]?pass(?:word)?|pass(?:word)?123|secret123|supersecret123|postgres|mysql|root|admin|user|guest|token|apikey|api[-_]key|true|false)$''',
+  # fixture markers (anywhere in the value)
+  '''(?i)fixture|dummy|fake|example|placeholder|not-?real|canary|sentinel|redacted|masked|change[-_]?me|insecure|your[-_]''',
+]
+
+[[rules]]
+id = "url-embedded-password"
+description = "Password inside a URL (database, broker or HTTP basic auth)"
+regex = '''(?i)\b(?:postgres(?:ql)?|pgsql|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|https?|ftps?|ldaps?|smtps?)://[^\s/:@'"`<>()\[\]{}]*:([^\s/@'"`<>()\[\]{}]{3,})@[A-Za-z0-9._\-]*[A-Za-z0-9]'''
+secretGroup = 1
+keywords = ["://"]
+  [[rules.allowlists]]
+  description = "Hosts reserved for documentation (RFC 2606 / RFC 6761)"
+  regexTarget = "match"
+  regexes = ['''(?i)@(?:[a-z0-9-]+\.)*(?:example|invalid|test|example\.(?:com|net|org))$''']
+
+[[rules]]
+id = "env-password-assignment"
+description = "Database or broker password assigned to a well-known variable"
+# ${PG_PASSWORD:-value} is judged by its default value; NAME=func(...) is code.
+regex = '''\b(?:PGPASSWORD|PG_PASSWORD|POSTGRES_PASSWORD|MYSQL_PWD|MYSQL_PASSWORD|MYSQL_ROOT_PASSWORD|MARIADB_ROOT_PASSWORD|MARIADB_PASSWORD|REDIS_PASSWORD|MONGO_INITDB_ROOT_PASSWORD|RABBITMQ_DEFAULT_PASS|MSSQL_SA_PASSWORD|SA_PASSWORD|DB_PASSWORD|DATABASE_PASSWORD)["']?[ \t]*[=:][-=+]?[ \t]*["']?([^\s'"`;,(){}\[\]<>|&]{3,})(?:[\s'"`;,)}\]<>|&]|$)'''
+secretGroup = 1
+keywords = ["password", "_pwd", "_pass"]
+  [[rules.allowlists]]
+  description = "Secret references (project/env/NAME), not values"
+  regexTarget = "secret"
+  regexes = ['''^[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)+$''']
+
+[[rules]]
+id = "dsn-keyword-password"
+description = "password= inside a keyword/value connection string (libpq, ADO.NET, JDBC properties)"
+# Two alternatives, one capture group each (gitleaks reports the first non-empty group):
+# password= after another connection keyword, or password= first and a keyword after it.
+regex = '''(?i)\b(?:host|hostaddr|user|dbname|port|sslmode|server|data source|user id|uid|database)[ \t]*=[ \t]*[^\s'"`;]+[ \t;]+(?:[a-z_ ]+[ \t]*=[ \t]*[^\s'"`;]*[ \t;]+)*?(?:password|pwd)[ \t]*=[ \t]*'?([^\s'"`;&<>(),]{3,})|\bpassword[ \t]*=[ \t]*'?([^\s'"`;&<>(),]{3,})'?[ \t;]+(?:[a-z_ ]+[ \t]*=[ \t]*[^\s'"`;]*[ \t;]+)*?(?:host|hostaddr|user|dbname|port|sslmode|server|data source|user id|uid|database)[ \t]*='''
+keywords = ["password=", "pwd=", "password =", "pwd ="]
+  [[rules.allowlists]]
+  description = "Hosts reserved for documentation (RFC 2606 / RFC 6761)"
+  regexTarget = "line"
+  regexes = ['''(?i)\bhost(?:addr)?[ \t]*=[ \t]*(?:[a-z0-9-]+\.)*(?:example|invalid|test|example\.(?:com|net|org))\b''']
+
+[[rules]]
+id = "sql-role-password"
+description = "Literal password in CREATE/ALTER ROLE|USER (PostgreSQL) or IDENTIFIED BY (MySQL)"
+regex = '''(?i)\b(?:create|alter)[ \t]+(?:role|user)\b[^;\n]*?\bpassword[ \t]+(?:'|\\?")([^'"\s]{3,})(?:'|\\?")|\bidentified[ \t]+by[ \t]+(?:'|\\?")([^'"\s]{3,})(?:'|\\?")'''
+keywords = ["password", "identified"]
+
+# Path rules: these files must never be committed, whatever they contain.
+[[rules]]
+id = "workspace-or-agent-file"
+description = "File under .scratch/ or .claude/ (local workspace or agent state)"
+path = '''(?:^|/)\.(?:scratch|claude)/'''
+
+[[rules]]
+id = "credential-file"
+description = "Credential store file (.pgpass, *.pw, .netrc, .git-credentials, SSH private key)"
+path = '''(?i)(?:^|/)(?:\.pgpass|[^/]+\.pw|\.netrc|_netrc|\.git-credentials|id_(?:rsa|dsa|ecdsa|ed25519))$'''
+
+[[rules]]
+id = "private-key-file"
+description = "Private key in a .pem or .key file"
+path = '''(?i)\.(?:pem|key)$'''
+regex = '''-----BEGIN[ A-Z0-9_-]{0,100}PRIVATE KEY(?: BLOCK)?-----'''
+keywords = ["private key"]
+
+[[rules]]
+id = "env-file-value"
+description = "Value in a committed .env file (only .env.example / .sample / .template may be committed)"
+path = '''(?i)(?:^|/)\.env(?:\.[a-z0-9_.-]+)?$'''
+regex = '''(?m)^[ \t]*(?:export[ \t]+)?[A-Za-z_][A-Za-z0-9_]*[ \t]*=[ \t]*['"]?([^\s'"#$][^\s'"#]*)'''
+secretGroup = 1
+  [[rules.allowlists]]
+  description = "Committed templates"
+  paths = ['''(?i)\.env\.(?:example|sample|template|dist|defaults)$''']
+  [[rules.allowlists]]
+  description = "Public-by-design build variables (shipped to the browser)"
+  regexTarget = "line"
+  regexes = ['''(?:^|[\s+])(?:export[ \t]+)?(?:VITE|NEXT_PUBLIC|REACT_APP|PUBLIC)_[A-Z0-9_]*[ \t]*=''']
+  [[rules.allowlists]]
+  description = "Placeholders"
+  regexTarget = "secret"
+  regexes = ['''^\*+$|^x+$|^<|(?i)fixture|dummy|fake|example|placeholder|change[-_]?me|redacted''']
+# --- end shared rules ----------------------------------------------------------------
