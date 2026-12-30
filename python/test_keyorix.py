@@ -264,6 +264,7 @@ class TestClient(unittest.TestCase):
                     "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
                     "-keyout", key_path, "-out", cert_path,
                     "-days", "1", "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=DNS:localhost",
                 ],
                 check=True, capture_output=True,
             )
