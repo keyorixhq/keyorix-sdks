@@ -2,7 +2,7 @@
 
 All notable changes to the Java SDK are documented here.
 
-## Unreleased
+## v0.4.0 — 2026-12-30
 
 ### Fixed
 
@@ -46,7 +46,7 @@ All notable changes to the Java SDK are documented here.
   whose message does not include the token. An invalid header value raised
   while a request is built is reported without the underlying JDK message.
 
-## v0.3.0 (unreleased)
+## v0.3.0 (never published to a package registry)
 
 ### Documentation and tests
 

@@ -2,7 +2,7 @@
 
 All notable changes to the Python SDK are documented here.
 
-## Unreleased
+## v0.4.0 — 2026-12-30
 
 ### Added
 
@@ -32,7 +32,7 @@ All notable changes to the Python SDK are documented here.
   include the token. A low-level error raised while sending a request is
   re-raised as `KeyorixError` without the underlying message.
 
-## v0.3.0 (unreleased)
+## v0.3.0 (never published to a package registry)
 
 ### Documentation and tests
 

@@ -2,7 +2,7 @@
 
 All notable changes to the Go SDK are documented here.
 
-## Unreleased
+## v0.4.0 — 2026-12-30
 
 ### Added
 
