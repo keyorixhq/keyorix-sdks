@@ -36,6 +36,7 @@ weren't tested.
 
 | SDK version | Server ref tested | Server commit | Date verified | Result |
 |---|---|---|---|---|
+| 0.4.0 (go/node/python/java) | `main` | `b1824a258` | 2026-12-30 | Green — full contract suite in CI. Covers everything the "unreleased" rows below list |
 | 0.3.0 (go/node/python/java, unreleased) | `main` | `60cb69e2` | 2026-09-25 | Green — full contract suite (see table below) |
 | 0.3.0 (go/node/python/java, unreleased) | `main` | `c5be894d` | 2026-09-28 | Green, after landing keyorixhq/keyorix-sdks#39-#41 (see Session K report) — see "What changed" below |
 | unreleased + MFA error + `purgeAt` (go/node/python/java) | `main` | - | - | `purgeAt` contract test runs in CI against the SQLite contract server (`security.require_mfa: false`); the MFA login error is covered by mock-server unit tests, not the contract suites |

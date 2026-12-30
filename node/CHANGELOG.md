@@ -2,7 +2,7 @@
 
 All notable changes to the Node.js SDK are documented here.
 
-## Unreleased
+## v0.4.0 — 2026-12-30
 
 ### Added
 
@@ -21,7 +21,7 @@ All notable changes to the Node.js SDK are documented here.
   dotted-quad `127.x.y.z` address or `[::1]`; shorthand loopback forms such as
   `127.1` or `2130706433` are now rejected, as in the Go and Java SDKs.
 
-## v0.3.0 (unreleased)
+## v0.3.0 (never published to a package registry)
 
 ### Documentation and tests
 
