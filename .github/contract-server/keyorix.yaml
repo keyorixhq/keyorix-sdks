@@ -32,14 +32,6 @@ storage:
     dek_path: "keys/dek.key"
     salt_path: "keys/kek.salt"
 
-secrets:
-  chunking:
-    enabled: true
-    max_chunk_size_kb: 64
-    max_chunks_per_secret: 10
-  limits:
-    max_secrets_per_user: 1000
-
 security:
   # This is a throwaway, single-run, localhost-only CI fixture -- disabling
   # the permission/ownership audit here trades an irrelevant check (file
