@@ -2,6 +2,13 @@
 
 All notable changes to the Go SDK are documented here.
 
+## Unreleased
+
+### Added
+
+- The client now waits and retries when the server is busy (ADR-142), with the same rules as the `keyorix` command-line client: at most 3 retries, each wait the server's `Retry-After` as a minimum plus up to 25 % jitter, one wait at most 20 s and 30 s in all, ending at once when the request's `ctx` ends. 429 is repeated for any method; 503 is repeated for a read, and for a write only when the body code is `Overloaded` (the admission refusal, sent before any handler runs). `storage_unavailable`, `audit_unavailable` and `MutationPartiallyApplied` on a write are returned as before, and `Login`/`VerifyMFA` are never repeated. The answer after the last retry, or when the server asks for a wait over the bounds, is returned as before.
+- `WithoutRetry()` option: send every request once.
+
 ## v0.4.0 — 2026-12-30
 
 ### Added

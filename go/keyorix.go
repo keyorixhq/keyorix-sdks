@@ -34,6 +34,7 @@ type Client struct {
 	baseURL    string
 	token      string
 	httpClient *http.Client
+	noRetry    bool // WithoutRetry: send every request once (see retry.go)
 
 	// cacheMu guards projectCache/envCache. Populated lazily by
 	// resolveProject/resolveEnvironment and never invalidated for the
@@ -176,7 +177,7 @@ const CodeAuditUnavailable = "audit_unavailable"
 // audit_unavailable) because the audit log could not take the row: nothing was
 // changed, and the same request is safe to retry unchanged once the audit log is
 // back. The server also sends a Retry-After header; this SDK does not surface
-// it. Unwraps to *APIError.
+// it as a field, and never repeats this refusal itself. Unwraps to *APIError.
 type AuditUnavailableError struct{ *APIError }
 
 func (e *AuditUnavailableError) Error() string {
@@ -574,7 +575,7 @@ func (c *Client) ListSecretsScoped(ctx context.Context, project ProjectRef, envi
 		}
 		req.Header.Set("Authorization", authBearer+c.token)
 
-		resp, err := c.httpClient.Do(req)
+		resp, err := c.do(req)
 		if err != nil {
 			return nil, fmt.Errorf("keyorix: request failed: %w", err)
 		}
@@ -621,7 +622,7 @@ func (c *Client) ListDeletedSecrets(ctx context.Context, project ProjectRef) ([]
 	}
 	req.Header.Set("Authorization", authBearer+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -734,7 +735,7 @@ func (c *Client) CreateSecret(ctx context.Context, project ProjectRef, environme
 	req.Header.Set("Authorization", authBearer+c.token)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -796,7 +797,7 @@ func (c *Client) UpdateSecretByID(ctx context.Context, id uint, value string) (*
 	req.Header.Set("Authorization", authBearer+c.token)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -840,7 +841,7 @@ func (c *Client) DeleteSecretByID(ctx context.Context, id uint) (*time.Time, err
 	}
 	req.Header.Set("Authorization", authBearer+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -893,7 +894,7 @@ func (c *Client) GetSecretByRef(ctx context.Context, ref string) (string, error)
 	}
 	req.Header.Set("Authorization", authBearer+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -1007,7 +1008,7 @@ func (c *Client) getSecretValue(ctx context.Context, secretID uint) (string, err
 	}
 	req.Header.Set("Authorization", authBearer+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -1037,7 +1038,7 @@ func (c *Client) Health(ctx context.Context) error {
 		return fmt.Errorf("keyorix: failed to create request: %w", err)
 	}
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return fmt.Errorf("keyorix: server unreachable: %w", err)
 	}
@@ -1057,7 +1058,7 @@ func (c *Client) ListProjects(ctx context.Context) ([]Project, error) {
 	}
 	req.Header.Set("Authorization", authBearer+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -1089,7 +1090,7 @@ func (c *Client) CreateProject(ctx context.Context, name, description string) (*
 	req.Header.Set("Authorization", authBearer+c.token)
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
@@ -1118,7 +1119,7 @@ func (c *Client) ListEnvironments(ctx context.Context, projectID uint) ([]Enviro
 	}
 	req.Header.Set("Authorization", authBearer+c.token)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, fmt.Errorf("keyorix: request failed: %w", err)
 	}
