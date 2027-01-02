@@ -197,8 +197,23 @@ the server — use `GetSecretScoped`/`ListSecretsScoped` instead.
 client, err := keyorix.New(url, token,
     keyorix.WithTimeout(10 * time.Second),
     keyorix.WithHTTPClient(myHTTPClient),
+    keyorix.WithoutRetry(), // optional: see "Busy server" below
 )
 ```
+
+### Busy server: wait and retry
+
+When the server says "not now", the client waits and sends the request again instead of
+failing on a busy moment: at most 3 retries, each wait the server's `Retry-After` (a
+minimum) plus up to 25 % jitter, one wait at most 20 s and 30 s in all; a longer
+`Retry-After` is not waited for and the answer is returned as it is. The wait ends at once
+when the `ctx` you passed ends. `WithoutRetry()` sends every request once.
+
+- 429 is repeated for any method: the server refused before doing any work.
+- 503 is repeated for a read (`GET`), and for a write only when its code is `Overloaded`
+  (the server's admission limit, refused before any handler ran). `storage_unavailable`
+  and `audit_unavailable` on a write are returned, not repeated: the change may have landed.
+- `Login` and `VerifyMFA` are never repeated.
 
 ## Environment variables pattern
 
@@ -227,8 +242,8 @@ Test with `errors.As`:
 - `*keyorix.SecretAlreadyExistsError` — returned by `CreateSecret` when the name is already taken in the scope (HTTP 409)
 - `*keyorix.AuditUnavailableError` — a write was refused because the audit log could
   not record it (HTTP 503, code `audit_unavailable`). Nothing was changed, so the same
-  request is safe to retry unchanged later. The server's `Retry-After` header is not
-  surfaced.
+  request is safe to retry unchanged later. The client does not repeat it itself, and the
+  server's `Retry-After` header is not surfaced.
 - `*keyorix.APIError` — any other non-2xx response (the typed errors above unwrap to it)
 
 ## Requirements
